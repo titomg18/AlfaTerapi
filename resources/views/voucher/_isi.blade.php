@@ -121,6 +121,7 @@
                                             data-timer="{{ $v->nama_timer }} ({{ $v->durasi_label }})"
                                             data-sesi="{{ $pakai + 1 }}"
                                             data-total="{{ $v->jumlah_sesi }}"
+                                            data-sisa="{{ $v->sisa_sesi }}"
                                             class="inline-flex min-h-[36px] items-center rounded-lg bg-accent px-3 text-[13px] font-semibold text-white transition-colors hover:bg-accent-dark">
                                         Pakai
                                     </button>
@@ -260,6 +261,28 @@
             <div id="pvSesi" class="mt-1 font-semibold text-accent-dark"></div>
         </div>
 
+        {{-- Pilihan Durasi Terapi (30 Menit / 1 Jam) --}}
+        <div>
+            <label class="mb-1.5 block text-[13px] font-semibold text-ink">Pilihan Durasi Terapi</label>
+            <div class="grid grid-cols-2 gap-2.5">
+                <label class="block cursor-pointer">
+                    <input type="radio" name="durasi_opsi" value="30" class="peer sr-only" checked id="optDurasi30">
+                    <div class="flex flex-col items-center justify-center rounded-[10px] border border-line bg-white p-2.5 text-center transition-all peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:text-accent-dark peer-checked:ring-1 peer-checked:ring-accent">
+                        <span class="text-sm font-bold">30 Menit</span>
+                        <span class="mt-0.5 text-[11px] text-muted peer-checked:text-accent-dark">Pakai 1 sesi</span>
+                    </div>
+                </label>
+                <label class="block cursor-pointer" id="labelDurasi60">
+                    <input type="radio" name="durasi_opsi" value="60" class="peer sr-only" id="optDurasi60">
+                    <div id="boxDurasi60" class="flex flex-col items-center justify-center rounded-[10px] border border-line bg-white p-2.5 text-center transition-all peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:text-accent-dark peer-checked:ring-1 peer-checked:ring-accent">
+                        <span class="text-sm font-bold">1 Jam (60 Menit)</span>
+                        <span class="mt-0.5 text-[11px] text-muted peer-checked:text-accent-dark">Pakai 2 sesi</span>
+                    </div>
+                </label>
+            </div>
+            <p id="sisaSesiWarning" class="mt-1.5 text-xs text-warn hidden"></p>
+        </div>
+
         <fieldset class="m-0 border-0 p-0">
             <legend class="mb-1.5 p-0 text-[13px] font-semibold">Pilih kursi kosong</legend>
             @if ($kursis->isEmpty())
@@ -287,7 +310,7 @@
             @endif
         </fieldset>
 
-        <p class="m-0 text-xs text-muted">Satu sesi terpakai dan hitung mundur dimulai saat tombol "Mulai Terapi" ditekan.</p>
+        <p id="pvKeterangan" class="m-0 text-xs text-muted">1 sesi terpakai dan hitung mundur dimulai saat tombol "Mulai Terapi" ditekan.</p>
 
         <div class="flex flex-col gap-2 sm:flex-row-reverse">
             <button type="submit" @disabled($kursiKosong->isEmpty())
@@ -362,14 +385,37 @@
 
     // ===== Pop-up pakai voucher =====
     const pakai = {
-        modal:  document.getElementById('pakaiModal'),
-        form:   document.getElementById('pakaiForm'),
-        kode:   document.getElementById('pvKode'),
-        pasien: document.getElementById('pvPasien'),
-        timer:  document.getElementById('pvTimer'),
-        sesi:   document.getElementById('pvSesi'),
+        modal:      document.getElementById('pakaiModal'),
+        form:       document.getElementById('pakaiForm'),
+        kode:       document.getElementById('pvKode'),
+        pasien:     document.getElementById('pvPasien'),
+        timer:      document.getElementById('pvTimer'),
+        sesi:       document.getElementById('pvSesi'),
+        keterangan: document.getElementById('pvKeterangan'),
+        opt30:      document.getElementById('optDurasi30'),
+        opt60:      document.getElementById('optDurasi60'),
+        box60:      document.getElementById('boxDurasi60'),
+        warn:       document.getElementById('sisaSesiWarning'),
     };
     const pakaiUrlTpl = @json(route($prefix . '.voucher.pakai', ['voucher' => '__ID__']));
+
+    let currentSesi = 1;
+    let currentTotal = 30;
+    let currentSisa = 30;
+
+    function updateKeterangan() {
+        const is60 = pakai.opt60 && pakai.opt60.checked;
+        if (is60) {
+            pakai.sesi.textContent = 'Sesi ke-' + currentSesi + ' & ke-' + (currentSesi + 1) + ' dari ' + currentTotal + ' (1 Jam / 2 Sesi)';
+            pakai.keterangan.textContent = '2 sesi voucher otomatis terpakai dan hitung mundur 60 menit (1 jam) dimulai saat tombol "Mulai Terapi" ditekan.';
+        } else {
+            pakai.sesi.textContent = 'Sesi ke-' + currentSesi + ' dari ' + currentTotal + ' (30 Menit / 1 Sesi)';
+            pakai.keterangan.textContent = '1 sesi terpakai dan hitung mundur 30 menit dimulai saat tombol "Mulai Terapi" ditekan.';
+        }
+    }
+
+    if (pakai.opt30) pakai.opt30.addEventListener('change', updateKeterangan);
+    if (pakai.opt60) pakai.opt60.addEventListener('change', updateKeterangan);
 
     document.querySelectorAll('[data-pakai]').forEach(btn => btn.addEventListener('click', () => {
         const id = String(btn.dataset.id).replace(/\D/g, '');
@@ -377,7 +423,34 @@
         pakai.kode.textContent = btn.dataset.kode;
         pakai.pasien.textContent = btn.dataset.pasien;
         pakai.timer.textContent = btn.dataset.timer;
-        pakai.sesi.textContent = 'Sesi ke-' + btn.dataset.sesi + ' dari ' + btn.dataset.total;
+
+        currentSesi = parseInt(btn.dataset.sesi, 10) || 1;
+        currentTotal = parseInt(btn.dataset.total, 10) || 30;
+        currentSisa = parseInt(btn.dataset.sisa, 10) || 1;
+
+        // Reset default ke 30 menit
+        if (pakai.opt30) pakai.opt30.checked = true;
+
+        if (currentSisa < 2) {
+            if (pakai.opt60) pakai.opt60.disabled = true;
+            if (pakai.box60) {
+                pakai.box60.classList.add('opacity-40', 'cursor-not-allowed', 'bg-slate-100');
+            }
+            if (pakai.warn) {
+                pakai.warn.classList.remove('hidden');
+                pakai.warn.textContent = 'Sisa voucher tinggal 1 sesi, hanya dapat memilih durasi 30 menit.';
+            }
+        } else {
+            if (pakai.opt60) pakai.opt60.disabled = false;
+            if (pakai.box60) {
+                pakai.box60.classList.remove('opacity-40', 'cursor-not-allowed', 'bg-slate-100');
+            }
+            if (pakai.warn) {
+                pakai.warn.classList.add('hidden');
+            }
+        }
+
+        updateKeterangan();
         pakai.modal.showModal();
     }));
 

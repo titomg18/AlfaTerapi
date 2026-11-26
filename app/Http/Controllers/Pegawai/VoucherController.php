@@ -43,21 +43,25 @@ class VoucherController extends Controller
                 .$voucher->berlaku_sampai->locale('id')->translatedFormat('j F Y').'.');
     }
 
-    // PAKAI: satu sesi dipakai di kursi kosong
+    // PAKAI: sesi dipakai di kursi kosong (pilihan 30 menit / 1 jam)
     public function pakai(PakaiVoucherRequest $request, Voucher $voucher)
     {
         $kursi = Kursi::findOrFail($request->validated('kursi_id'));
+        $durasiMenit = (int) $request->input('durasi_opsi', 30);
 
         try {
-            $sesi = $voucher->pakaiDi($kursi, $request->user());
+            $sesi = $voucher->pakaiDi($kursi, $request->user(), $durasiMenit);
         } catch (DomainException $e) {
             return redirect()->route('pegawai.voucher.index')->with('error', $e->getMessage());
         }
 
+        $pesan = $durasiMenit === 60
+            ? 'Terapi 1 jam (sesi ke-'.($sesi->nomor - 1).' & ke-'.$sesi->nomor.', 2 sesi terpakai) untuk '.$voucher->pasien?->nama.' dimulai di kursi '.$kursi->no_kursi.'.'
+            : 'Sesi ke-'.$sesi->nomor.' (30 menit, 1 sesi terpakai) untuk '.$voucher->pasien?->nama.' dimulai di kursi '.$kursi->no_kursi.'.';
+
         return redirect()
             ->route('pegawai.voucher.index')
-            ->with('success', 'Sesi ke-'.$sesi->nomor.' dari '.$voucher->jumlah_sesi.' ('.$voucher->kode.') dimulai di kursi '
-                .$kursi->no_kursi.' selama '.$voucher->durasi_label.'.');
+            ->with('success', $pesan);
     }
 
     // Kartu kontrol terapi (siap cetak)

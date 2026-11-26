@@ -150,17 +150,27 @@ class Voucher extends Model
         ]);
     }
 
-    // Pakai satu sesi di kursi kosong. Hitung mundur dimulai sekarang.
-    public function pakaiDi(Kursi $kursi, User $pegawai): Sesi
+    // Pakai sesi di kursi kosong. Pilihan durasi: 30 menit (1 sesi) atau 60 menit / 1 jam (2 sesi).
+    public function pakaiDi(Kursi $kursi, User $pegawai, int $durasiMenit = 30): Sesi
     {
-        return DB::transaction(function () use ($kursi, $pegawai) {
+        $durasiMenit = in_array($durasiMenit, [30, 60], true) ? $durasiMenit : 30;
+        $jumlahSesi = $durasiMenit === 60 ? 2 : 1;
+
+        return DB::transaction(function () use ($kursi, $pegawai, $durasiMenit, $jumlahSesi) {
             // Kunci baris supaya dua pegawai tidak bisa memakai kursi/voucher yang sama bersamaan.
             $kursiKunci = Kursi::whereKey($kursi->getKey())->lockForUpdate()->firstOrFail();
             $voucherKunci = static::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
             $terpakai = $voucherKunci->sesis()->count();
+            $sisaSesi = max(0, $voucherKunci->jumlah_sesi - $terpakai);
 
-            if ($terpakai >= $voucherKunci->jumlah_sesi) {
+            if ($sisaSesi < $jumlahSesi) {
+                if ($jumlahSesi === 2) {
+                    throw new DomainException(
+                        'Sisa sesi voucher tidak mencukupi untuk terapi 1 jam (membutuhkan 2 sesi, tersisa '.$sisaSesi.' sesi).'
+                    );
+                }
+
                 throw new DomainException('Semua '.$voucherKunci->jumlah_sesi.' sesi voucher ini sudah terpakai.');
             }
 
@@ -170,23 +180,12 @@ class Voucher extends Model
                 );
             }
 
-            $sedangTerapi = Sesi::with('kursi')
-                ->where('pasien_id', $voucherKunci->pasien_id)
-                ->where('selesai_pada', '>', now())
-                ->first();
-
-            if ($sedangTerapi) {
-                throw new DomainException(
-                    'Pasien ini masih sedang terapi di kursi '.($sedangTerapi->no_kursi ?? $sedangTerapi->kursi?->no_kursi ?? '-').'.'
-                );
-            }
-
             if (static::MAKS_SESI_PER_HARI !== null) {
                 $hariIni = Sesi::where('pasien_id', $voucherKunci->pasien_id)
                     ->whereBetween('dimulai_pada', [now()->startOfDay(), now()->endOfDay()])
                     ->count();
 
-                if ($hariIni >= static::MAKS_SESI_PER_HARI) {
+                if (($hariIni + $jumlahSesi) > static::MAKS_SESI_PER_HARI) {
                     throw new DomainException('Pasien ini sudah mencapai batas '.static::MAKS_SESI_PER_HARI.' sesi untuk hari ini.');
                 }
             }
@@ -196,7 +195,37 @@ class Voucher extends Model
             }
 
             $mulai = now();
+            $selesai = $mulai->copy()->addMinutes($durasiMenit);
 
+            if ($jumlahSesi === 2) {
+                // Sesi pertama dari terapi 1 jam (mengurangi sesi ke-1)
+                $voucherKunci->sesis()->create([
+                    'pasien_id' => $voucherKunci->pasien_id,
+                    'kursi_id' => $kursiKunci->id,
+                    'user_id' => $pegawai->id,
+                    'nomor' => $terpakai + 1,
+                    'no_kursi' => $kursiKunci->no_kursi,
+                    'nama_pegawai' => $pegawai->name,
+                    'durasi_menit' => 30,
+                    'dimulai_pada' => $mulai,
+                    'selesai_pada' => $selesai,
+                ]);
+
+                // Sesi kedua dari terapi 1 jam (mengurangi sesi ke-2)
+                return $voucherKunci->sesis()->create([
+                    'pasien_id' => $voucherKunci->pasien_id,
+                    'kursi_id' => $kursiKunci->id,
+                    'user_id' => $pegawai->id,
+                    'nomor' => $terpakai + 2,
+                    'no_kursi' => $kursiKunci->no_kursi,
+                    'nama_pegawai' => $pegawai->name,
+                    'durasi_menit' => 30,
+                    'dimulai_pada' => $mulai,
+                    'selesai_pada' => $selesai,
+                ]);
+            }
+
+            // Standar 1 sesi (30 menit)
             return $voucherKunci->sesis()->create([
                 'pasien_id' => $voucherKunci->pasien_id,
                 'kursi_id' => $kursiKunci->id,
@@ -204,9 +233,9 @@ class Voucher extends Model
                 'nomor' => $terpakai + 1,
                 'no_kursi' => $kursiKunci->no_kursi,
                 'nama_pegawai' => $pegawai->name,
-                'durasi_menit' => $voucherKunci->durasi_menit,
+                'durasi_menit' => 30,
                 'dimulai_pada' => $mulai,
-                'selesai_pada' => $mulai->copy()->addMinutes($voucherKunci->durasi_menit),
+                'selesai_pada' => $selesai,
             ]);
         });
     }

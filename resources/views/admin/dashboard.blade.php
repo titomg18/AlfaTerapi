@@ -142,7 +142,7 @@
                                 <div class="mt-1 text-[22px] font-bold tabular-nums text-accent-dark"
                                      data-end="{{ $s->selesai_pada->toIso8601String() }}"></div>
                                 <div class="truncate text-xs text-accent-dark" title="{{ $s->pasien?->nama }}">
-                                    {{ $s->pasien?->nama }} · sesi {{ $s->nomor }}
+                                    {{ $s->pasien?->nama }} · {{ $s->label_sesi ?? ('sesi ' . $s->nomor) }}
                                 </div>
                             </div>
                         @else

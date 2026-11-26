@@ -77,6 +77,20 @@ class Sesi extends Model
         });
     }
 
+    // Label tampilan sesi di kursi: contoh "Sesi 1" atau "Sesi 1 & 2 (1 Jam)"
+    protected function labelSesi(): Attribute
+    {
+        return Attribute::get(function () {
+            $totalMenit = (int) round($this->dimulai_pada && $this->selesai_pada ? $this->dimulai_pada->diffInMinutes($this->selesai_pada) : $this->durasi_menit);
+
+            if ($totalMenit >= 55 && $this->nomor > 1) {
+                return 'Sesi '.($this->nomor - 1).' & '.$this->nomor.' (1 Jam)';
+            }
+
+            return 'Sesi '.$this->nomor;
+        });
+    }
+
     // Sesi yang timernya sudah habis
     public function scopeSelesai(Builder $query): Builder
     {

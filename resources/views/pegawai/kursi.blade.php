@@ -124,7 +124,7 @@
                                     @if ($k->sesiAktif)
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-dark">
                                             <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
-                                            Terapi: {{ $k->sesiAktif->pasien?->nama ?? 'Pasien' }} (sesi {{ $k->sesiAktif->nomor }})
+                                            Terapi: {{ $k->sesiAktif->pasien?->nama ?? 'Pasien' }} ({{ $k->sesiAktif->label_sesi ?? ('sesi ' . $k->sesiAktif->nomor) }})
                                         </span>
                                     @else
                                         <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">

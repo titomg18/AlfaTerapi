@@ -18,7 +18,7 @@ class Kursi extends Model
     // Sesi yang sedang berjalan di kursi ini (null = kursi kosong)
     public function sesiAktif(): HasOne
     {
-        return $this->hasOne(Sesi::class)->where('selesai_pada', '>', now());
+        return $this->hasOne(Sesi::class)->where('selesai_pada', '>', now())->latest('id');
     }
 
     public function sedangDipakai(): bool

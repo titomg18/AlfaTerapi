@@ -173,7 +173,7 @@
                                         {{ $s->pasien?->nama ?? 'Pasien' }}
                                     </span>
                                     <span class="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-bold text-accent-dark">
-                                        Sesi {{ $s->nomor }}
+                                        {{ $s->label_sesi ?? ('Sesi ' . $s->nomor) }}
                                     </span>
                                 @else
                                     <span class="text-muted/70">Tersedia</span>

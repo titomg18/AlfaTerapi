@@ -28,7 +28,7 @@ class DashboardController extends Controller
                     'keterangan' => $k->keterangan,
                     'sedang_terapi' => (bool) $k->sesiAktif,
                     'nama_pasien' => $k->sesiAktif?->pasien?->nama,
-                    'nomor_sesi' => $k->sesiAktif?->nomor,
+                    'nomor_sesi' => $k->sesiAktif?->label_sesi ?? $k->sesiAktif?->nomor,
                     'selesai_pada_iso' => $k->sesiAktif?->selesai_pada?->toIso8601String(),
                 ]),
                 'kursiTerpakai' => $kursiTerpakai,
